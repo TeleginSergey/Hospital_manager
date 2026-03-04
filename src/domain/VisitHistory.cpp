@@ -1,4 +1,4 @@
-#include "VisitHistory.h"
+#include "domain/VisitHistory.h"
 
 VisitHistory::VisitHistory()
     : m_id(0), m_appointmentId(0)
@@ -12,5 +12,6 @@ VisitHistory::VisitHistory(int id, int appointmentId, const QDateTime& visitDate
       m_diagnosis(diagnosis), m_treatment(treatment), m_notes(notes)
 {
 }
+
 
 

@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Поиск Qt6
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Charts Sql)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Sql)
 
 # Поиск PostgreSQL
 find_package(PostgreSQL REQUIRED)
@@ -18,28 +18,40 @@ set(CMAKE_AUTORCC ON)
 # Исходные файлы
 set(SOURCES
     src/main.cpp
-    src/DatabaseManager.cpp
-    src/Patient.cpp
-    src/Doctor.cpp
-    src/Appointment.cpp
-    src/VisitHistory.cpp
+    src/repositories/DatabaseConnection.cpp
+    src/repositories/PatientRepository.cpp
+    src/repositories/DoctorRepository.cpp
+    src/repositories/AppointmentRepository.cpp
+    src/repositories/VisitHistoryRepository.cpp
+    src/domain/Patient.cpp
+    src/domain/Doctor.cpp
+    src/domain/Appointment.cpp
+    src/domain/VisitHistory.cpp
     src/MainWindow.cpp
     src/PatientDialog.cpp
     src/AppointmentDialog.cpp
-    src/StatisticsWidget.cpp
 )
 
 # Заголовочные файлы
 set(HEADERS
-    include/DatabaseManager.h
-    include/Patient.h
-    include/Doctor.h
-    include/Appointment.h
-    include/VisitHistory.h
+    include/repositories/DatabaseConnection.h
+    include/repositories/IPatientRepository.h
+    include/repositories/IDoctorRepository.h
+    include/repositories/IAppointmentRepository.h
+    include/repositories/IVisitHistoryRepository.h
+    include/repositories/PatientRepository.h
+    include/repositories/DoctorRepository.h
+    include/repositories/AppointmentRepository.h
+    include/repositories/VisitHistoryRepository.h
+    include/repositories/AppointmentDto.h
+    include/repositories/VisitHistoryDto.h
+    include/domain/Patient.h
+    include/domain/Doctor.h
+    include/domain/Appointment.h
+    include/domain/VisitHistory.h
     include/MainWindow.h
     include/PatientDialog.h
     include/AppointmentDialog.h
-    include/StatisticsWidget.h
 )
 
 # UI файлы
@@ -47,7 +59,6 @@ set(UI_FILES
     ui/MainWindow.ui
     ui/PatientDialog.ui
     ui/AppointmentDialog.ui
-    ui/StatisticsWidget.ui
 )
 
 # Создание исполняемого файла
@@ -57,7 +68,6 @@ add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS} ${UI_FILES})
 target_link_libraries(${PROJECT_NAME}
     Qt6::Core
     Qt6::Widgets
-    Qt6::Charts
     Qt6::Sql
     ${PostgreSQL_LIBRARIES}
 )

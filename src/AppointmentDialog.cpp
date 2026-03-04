@@ -1,7 +1,12 @@
 #include "AppointmentDialog.h"
-#include "DatabaseManager.h"
+#include "repositories/DatabaseConnection.h"
+#include "repositories/IPatientRepository.h"
+#include "repositories/IDoctorRepository.h"
+#include "repositories/PatientRepository.h"
+#include "repositories/DoctorRepository.h"
+#include "domain/Patient.h"
+#include "domain/Doctor.h"
 #include <QMessageBox>
-#include <QSqlQuery>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFormLayout>
@@ -9,6 +14,8 @@
 
 AppointmentDialog::AppointmentDialog(QWidget *parent)
     : QDialog(parent), m_editMode(false), m_appointmentId(0)
+    , m_patientRepository(new PatientRepository())
+    , m_doctorRepository(new DoctorRepository())
 {
     setupUI();
     loadPatients();
@@ -19,6 +26,8 @@ AppointmentDialog::AppointmentDialog(int id, int patientId, int doctorId,
                                     const QDateTime& dateTime, const QString& reason,
                                     QWidget *parent)
     : QDialog(parent), m_editMode(true), m_appointmentId(id)
+    , m_patientRepository(new PatientRepository())
+    , m_doctorRepository(new DoctorRepository())
 {
     setupUI();
     loadPatients();
@@ -41,6 +50,12 @@ AppointmentDialog::AppointmentDialog(int id, int patientId, int doctorId,
     
     m_dateTimeEdit->setDateTime(dateTime);
     m_reasonEdit->setPlainText(reason);
+}
+
+AppointmentDialog::~AppointmentDialog()
+{
+    delete m_patientRepository;
+    delete m_doctorRepository;
 }
 
 void AppointmentDialog::setupUI()
@@ -84,27 +99,27 @@ void AppointmentDialog::setupUI()
 void AppointmentDialog::loadPatients()
 {
     m_patientCombo->clear();
-    DatabaseManager& db = DatabaseManager::getInstance();
-    QSqlQuery query = db.getPatients();
+    if (!DatabaseConnection::getInstance().isConnected()) {
+        return;
+    }
     
-    while (query.next()) {
-        int id = query.value("id").toInt();
-        QString name = query.value("name").toString();
-        m_patientCombo->addItem(name, id);
+    QList<Patient> patients = m_patientRepository->findAll();
+    for (const Patient& patient : patients) {
+        m_patientCombo->addItem(patient.getName(), patient.getId());
     }
 }
 
 void AppointmentDialog::loadDoctors()
 {
     m_doctorCombo->clear();
-    DatabaseManager& db = DatabaseManager::getInstance();
-    QSqlQuery query = db.getDoctors();
+    if (!DatabaseConnection::getInstance().isConnected()) {
+        return;
+    }
     
-    while (query.next()) {
-        int id = query.value("id").toInt();
-        QString name = query.value("name").toString();
-        QString specialization = query.value("specialization").toString();
-        m_doctorCombo->addItem(QString("%1 (%2)").arg(name, specialization), id);
+    QList<Doctor> doctors = m_doctorRepository->findAll();
+    for (const Doctor& doctor : doctors) {
+        m_doctorCombo->addItem(QString("%1 (%2)").arg(doctor.getName(), doctor.getSpecialization()),
+                               doctor.getId());
     }
 }
 

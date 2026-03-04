@@ -4,85 +4,58 @@ C++ приложение для управления пациентами, вр�
 
 ## 🚀 Быстрый старт
 
-### Самый простой способ:
-```bash
-cd /home/serezha/Desktop/hospital
-./run.sh
+### Windows:
+```cmd
+# Сборка
+build.bat
+
+# Запуск
+build\Release\HospitalManagement.exe
+# или
+build\HospitalManagement.exe
 ```
 
-### Или через Make:
-```bash
-make run
-```
-
-Скрипт автоматически проверит зависимости, соберёт проект, настроит БД и запустит приложение!
-
-Подробнее в [QUICKSTART.md](QUICKSTART.md)
+**Подробная инструкция:** [WINDOWS_SETUP.md](WINDOWS_SETUP.md)
 
 ## Возможности
 
 - ✅ Управление пациентами (добавление, редактирование, удаление)
 - ✅ Управление врачами (добавление, редактирование, удаление)
 - ✅ Запись на приём к врачам
-- ✅ История посещений с диагнозами и лечением
-- ✅ Визуализация данных (графики и статистика)
+- ✅ История посещений с выбором врача и пациента, диагнозами и лечением
 - ✅ Хранение данных в PostgreSQL
 - ✅ Современный графический интерфейс на Qt
+- ✅ Clean Architecture и DDD подход
 
 ## Требования
 
 ### Системные требования
-- Linux (тестировано на Ubuntu/Debian)
+- Windows 10/11
 - CMake 3.16 или выше
-- C++ компилятор с поддержкой C++17 (g++ или clang++)
+- C++ компилятор с поддержкой C++17 (MSVC или MinGW)
 
 ### Зависимости
-- Qt6 (Core, Widgets, Charts, Sql)
+- Qt6 (Core, Widgets, Sql)
 - PostgreSQL (libpq)
 - PostgreSQL сервер
 
+**Подробная инструкция по установке:** [WINDOWS_SETUP.md](WINDOWS_SETUP.md)
+
 ## Установка зависимостей
 
-### Автоматическая установка (рекомендуется)
+См. подробную инструкцию в [WINDOWS_SETUP.md](WINDOWS_SETUP.md)
 
-```bash
-sudo ./install-deps.sh
-```
+### Кратко:
+1. **CMake** - https://cmake.org/download/
+2. **Qt6** - https://www.qt.io/download-qt-installer
+3. **PostgreSQL** - https://www.postgresql.org/download/windows/
+4. **Visual Studio 2022** или **MinGW-w64**
 
-Или через Make:
-```bash
-make install
-```
-
-### Ручная установка (Ubuntu/Debian)
-
-```bash
-# Установка Qt6
-sudo apt update
-sudo apt install qt6-base-dev qt6-charts-dev qt6-tools-dev libqt6sql6-psql
-
-# Установка PostgreSQL
-sudo apt install postgresql postgresql-contrib libpq-dev
-
-# Установка CMake и компилятора
-sudo apt install cmake build-essential
-```
-
-**Важно:** Пакет `libqt6sql6-psql` необходим для работы с PostgreSQL через Qt!
-
-### Настройка PostgreSQL
-
-#### Автоматическая настройка (рекомендуется)
-
-```bash
-./setup-db.sh
-```
-
-#### Ручная настройка
+## Настройка PostgreSQL
 
 1. Создайте базу данных:
-```bash
-sudo -u postgres psql
+```cmd
+psql -U postgres
 ```
 
 2. В psql выполните:
@@ -94,60 +67,39 @@ GRANT ALL PRIVILEGES ON DATABASE hospital_db TO hospital_user;
 ```
 
 3. (Опционально) Инициализируйте таблицы:
-```bash
-psql -U hospital_user -d hospital_db -f database/init.sql
+```cmd
+psql -U hospital_user -d hospital_db -f database\init.sql
 ```
 
 Или таблицы будут созданы автоматически при первом подключении.
 
-
 ## Сборка проекта
 
-### Быстрый способ (рекомендуется)
+### Способ 1: Использование build.bat (рекомендуется)
 
-```bash
-cd /home/serezha/Desktop/hospital
-./run.sh
+```cmd
+build.bat
 ```
 
-Скрипт автоматически проверит зависимости, соберёт проект, настроит БД и запустит приложение.
+### Способ 2: Ручная сборка
 
-### Ручная сборка
-
-```bash
-# Перейдите в директорию проекта
-cd /home/serezha/Desktop/hospital
-
-# Автоматическая сборка
-./build.sh
-
-# Или вручную
+```cmd
 mkdir build
 cd build
-cmake ..
-make
+cmake .. -G "Visual Studio 17 2022" -A x64
+cmake --build . --config Release
 ```
 
 ## Запуск приложения
 
-### Автоматический запуск (рекомендуется)
-
-```bash
-./run.sh
+### После сборки с Visual Studio:
+```cmd
+build\Release\HospitalManagement.exe
 ```
 
-Скрипт автоматически:
-- Проверит драйвер PostgreSQL для Qt
-- Соберёт проект (если нужно)
-- Настроит БД (если нужно)
-- Запустит приложение
-
-### Ручной запуск
-
-```bash
-# Из директории build
-cd build
-./HospitalManagement
+### После сборки с MinGW:
+```cmd
+build\HospitalManagement.exe
 ```
 
 ## Использование
@@ -155,108 +107,94 @@ cd build
 1. **Подключение к базе данных:**
    - При запуске приложения выберите "Файл" → "Подключиться к БД..."
    - Введите параметры подключения:
-     - Хост: localhost (или IP адрес сервера)
-     - База данных: hospital_db
-     - Пользователь: hospital_user
-     - Пароль: hospital123
-     - Порт: 5432 (по умолчанию)
+     - Хост: `localhost`
+     - База данных: `hospital_db`
+     - Пользователь: `hospital_user`
+     - Пароль: `hospital123`
+     - Порт: `5432`
 
-2. **Тестовые данные:**
-   - После настройки БД через `./setup-db.sh` автоматически загружаются тестовые данные
-   - Или загрузите их вручную: `./load-sample-data.sh`
-   - Тестовые данные включают:
-     - 5 врачей разных специализаций
-     - 8 пациентов
-     - 10 записей на приём
-     - 6 записей в истории посещений
+2. **Тестовые данные (опционально):**
+   - Загрузите тестовые данные: `psql -U hospital_user -d hospital_db -f database\sample_data.sql`
 
-2. **Работа с пациентами:**
+3. **Работа с пациентами:**
    - Перейдите на вкладку "Пациенты"
    - Нажмите "Добавить" для создания нового пациента
    - Выберите пациента и нажмите "Редактировать" или "Удалить"
 
-3. **Работа с врачами:**
+4. **Работа с врачами:**
    - Перейдите на вкладку "Врачи"
    - Добавляйте, редактируйте и удаляйте врачей
 
-4. **Записи на приём:**
+5. **Записи на приём:**
    - Перейдите на вкладку "Записи на приём"
    - Нажмите "Добавить" для создания новой записи
    - Выберите пациента, врача, дату и время, укажите причину визита
 
-5. **История посещений:**
+6. **История посещений:**
    - Перейдите на вкладку "История посещений"
-   - Выберите запись и нажмите "Добавить историю" для записи диагноза и лечения
-   - Нажмите "Просмотр истории пациента" для просмотра полной истории пациента
-
-6. **Статистика:**
-   - Перейдите на вкладку "Статистика"
-   - Просматривайте графики и статистику по пациентам, врачам и записям
-
-## Доступные скрипты
-
-| Скрипт | Описание |
-|--------|----------|
-| `./install-deps.sh` | Установка всех зависимостей (требует sudo) |
-| `./setup-db.sh` | Настройка базы данных PostgreSQL |
-| `./build.sh` | Сборка проекта |
-| `./run.sh` | Полный запуск (проверка, сборка, настройка БД, запуск) |
-
-### Использование Makefile
-
-```bash
-make help        # Показать все доступные команды
-make install     # Установить зависимости
-make setup       # Настроить БД
-make build       # Собрать проект
-make run         # Запустить приложение
-make load-data   # Загрузить тестовые данные
-make clean       # Очистить собранные файлы
-```
+   - Нажмите "Добавить историю" для создания новой записи
+   - Выберите пациента и врача из списков
+   - Введите диагноз, лечение и примечания
+   - Нажмите "Просмотр истории пациента" для просмотра полной истории выбранного пациента
 
 ## Структура проекта
 
 ```
 hospital/
 ├── CMakeLists.txt          # Файл конфигурации CMake
-├── Makefile                # Makefile для быстрого управления
 ├── README.md                # Документация
-├── QUICKSTART.md           # Быстрый старт
-├── *.sh                    # Скрипты автоматизации
+├── WINDOWS_SETUP.md        # Подробная инструкция для Windows
+├── build.bat               # Скрипт сборки (Windows)
 ├── include/                # Заголовочные файлы
-│   ├── DatabaseManager.h
-│   ├── Patient.h
-│   ├── Doctor.h
-│   ├── Appointment.h
-│   ├── VisitHistory.h
+│   ├── domain/            # Доменные модели
+│   │   ├── Patient.h
+│   │   ├── Doctor.h
+│   │   ├── Appointment.h
+│   │   └── VisitHistory.h
+│   ├── repositories/      # Репозитории (Clean Architecture)
+│   │   ├── DatabaseConnection.h
+│   │   ├── IPatientRepository.h
+│   │   ├── IDoctorRepository.h
+│   │   ├── IAppointmentRepository.h
+│   │   ├── IVisitHistoryRepository.h
+│   │   ├── PatientRepository.h
+│   │   ├── DoctorRepository.h
+│   │   ├── AppointmentRepository.h
+│   │   ├── VisitHistoryRepository.h
+│   │   ├── AppointmentDto.h
+│   │   └── VisitHistoryDto.h
 │   ├── MainWindow.h
 │   ├── PatientDialog.h
-│   ├── AppointmentDialog.h
-│   └── StatisticsWidget.h
+│   └── AppointmentDialog.h
 ├── src/                    # Исходные файлы
+│   ├── domain/            # Доменные модели
+│   │   ├── Patient.cpp
+│   │   ├── Doctor.cpp
+│   │   ├── Appointment.cpp
+│   │   └── VisitHistory.cpp
+│   ├── repositories/      # Репозитории
+│   │   ├── DatabaseConnection.cpp
+│   │   ├── PatientRepository.cpp
+│   │   ├── DoctorRepository.cpp
+│   │   ├── AppointmentRepository.cpp
+│   │   └── VisitHistoryRepository.cpp
 │   ├── main.cpp
-│   ├── DatabaseManager.cpp
-│   ├── Patient.cpp
-│   ├── Doctor.cpp
-│   ├── Appointment.cpp
-│   ├── VisitHistory.cpp
 │   ├── MainWindow.cpp
 │   ├── PatientDialog.cpp
-│   ├── AppointmentDialog.cpp
-│   └── StatisticsWidget.cpp
+│   └── AppointmentDialog.cpp
 ├── ui/                     # UI файлы Qt Designer
 │   ├── MainWindow.ui
 │   ├── PatientDialog.ui
-│   ├── AppointmentDialog.ui
-│   └── StatisticsWidget.ui
+│   └── AppointmentDialog.ui
 └── database/               # SQL скрипты
-    └── init.sql
+    ├── init.sql
+    └── sample_data.sql
 ```
 
 ## Решение проблем
 
 ### Ошибка подключения к БД
-- Убедитесь, что PostgreSQL сервер запущен: `sudo systemctl status postgresql`
+- Убедитесь, что PostgreSQL сервер запущен
 - Проверьте правильность параметров подключения
 - Убедитесь, что пользователь имеет права на базу данных
 
@@ -264,10 +202,24 @@ hospital/
 - Проверьте, что все зависимости установлены
 - Убедитесь, что используете C++17 компилятор
 - Проверьте версию CMake: `cmake --version`
+- Убедитесь, что переменная окружения `Qt6_DIR` установлена
 
 ### Qt не найден
-- Установите Qt6: `sudo apt install qt6-base-dev qt6-charts-dev`
-- Укажите путь к Qt в CMake: `cmake -DCMAKE_PREFIX_PATH=/usr/lib/x86_64-linux-gnu/cmake/Qt6 ..`
+- Проверьте переменную окружения `Qt6_DIR`
+- Убедитесь, что путь к Qt6 правильный
+- Перезапустите командную строку после установки переменной
+
+### PostgreSQL не найден
+- Добавьте PostgreSQL в PATH: `C:\Program Files\PostgreSQL\15\bin`
+- Перезапустите командную строку
+
+## Архитектура
+
+Проект использует принципы **Clean Architecture** и **DDD (Domain-Driven Design)**:
+
+- **Domain** - доменные модели (Patient, Doctor, Appointment, VisitHistory)
+- **Repositories** - интерфейсы и реализации репозиториев для работы с БД
+- **UI** - пользовательский интерфейс (MainWindow, диалоги)
 
 ## Лицензия
 
@@ -276,4 +228,3 @@ hospital/
 ## Автор
 
 Создано для управления больницей с использованием C++, Qt и PostgreSQL.
-

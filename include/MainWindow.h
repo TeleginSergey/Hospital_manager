@@ -10,8 +10,17 @@
 #include <QMessageBox>
 #include <QDateTimeEdit>
 #include <QComboBox>
-#include "DatabaseManager.h"
-#include "StatisticsWidget.h"
+#include "repositories/DatabaseConnection.h"
+#include "repositories/IPatientRepository.h"
+#include "repositories/IDoctorRepository.h"
+#include "repositories/IAppointmentRepository.h"
+#include "repositories/IVisitHistoryRepository.h"
+#include "repositories/PatientRepository.h"
+#include "repositories/DoctorRepository.h"
+#include "repositories/AppointmentRepository.h"
+#include "repositories/VisitHistoryRepository.h"
+#include "domain/Patient.h"
+#include "domain/Doctor.h"
 
 QT_BEGIN_NAMESPACE
 class QAction;
@@ -47,8 +56,6 @@ private slots:
     
     void addVisitHistory();
     void viewPatientHistory();
-    
-    void showStatistics();
 
 private:
     void setupUI();
@@ -59,7 +66,6 @@ private:
     void createDoctorsTab();
     void createAppointmentsTab();
     void createVisitHistoryTab();
-    void createStatisticsTab();
     
     void loadPatients();
     void loadDoctors();
@@ -95,15 +101,17 @@ private:
     QPushButton *m_addVisitHistoryBtn;
     QPushButton *m_viewHistoryBtn;
     
-    // Статистика
-    StatisticsWidget *m_statisticsWidget;
-    
-    DatabaseManager *m_dbManager;
+    // Репозитории
+    IPatientRepository *m_patientRepository;
+    IDoctorRepository *m_doctorRepository;
+    IAppointmentRepository *m_appointmentRepository;
+    IVisitHistoryRepository *m_visitHistoryRepository;
     
     QAction *m_connectAction;
     QAction *m_exitAction;
 };
 
 #endif // MAINWINDOW_H
+
 
 

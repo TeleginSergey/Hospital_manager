@@ -1,7 +1,15 @@
+// ============================================================================
+// Включаемые файлы
+// ============================================================================
 #include "MainWindow.h"
 #include "PatientDialog.h"
 #include "AppointmentDialog.h"
-#include "DatabaseManager.h"
+#include "repositories/DatabaseConnection.h"
+#include "repositories/AppointmentDto.h"
+#include "repositories/VisitHistoryDto.h"
+#include "domain/Patient.h"
+#include "domain/Doctor.h"
+#include "domain/Appointment.h"
 #include <QMenuBar>
 #include <QToolBar>
 #include <QStatusBar>
@@ -14,7 +22,6 @@
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSqlQuery>
 #include <QTextEdit>
 #include <QDateEdit>
 #include <QTableWidget>
@@ -22,11 +29,19 @@
 #include <QAbstractItemView>
 #include <QKeySequence>
 #include <QTabWidget>
+#include <QComboBox>
 #include <QDate>
 #include <QDateTime>
 
+// ============================================================================
+// Конструктор и деструктор
+// ============================================================================
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), m_dbManager(&DatabaseManager::getInstance())
+    : QMainWindow(parent)
+    , m_patientRepository(new PatientRepository())
+    , m_doctorRepository(new DoctorRepository())
+    , m_appointmentRepository(new AppointmentRepository())
+    , m_visitHistoryRepository(new VisitHistoryRepository())
 {
     setupUI();
     setupMenuBar();
@@ -36,8 +51,15 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    delete m_patientRepository;
+    delete m_doctorRepository;
+    delete m_appointmentRepository;
+    delete m_visitHistoryRepository;
 }
 
+// ============================================================================
+// Инициализация интерфейса
+// ============================================================================
 void MainWindow::setupUI()
 {
     setWindowTitle("Система управления больницей");
@@ -50,7 +72,6 @@ void MainWindow::setupUI()
     createDoctorsTab();
     createAppointmentsTab();
     createVisitHistoryTab();
-    createStatisticsTab();
 }
 
 void MainWindow::setupMenuBar()
@@ -79,6 +100,9 @@ void MainWindow::setupStatusBar()
     statusBar()->showMessage("Готово");
 }
 
+// ============================================================================
+// Создание вкладок интерфейса
+// ============================================================================
 void MainWindow::createPatientsTab()
 {
     QWidget *patientsWidget = new QWidget();
@@ -216,12 +240,9 @@ void MainWindow::createVisitHistoryTab()
     m_tabWidget->addTab(historyWidget, "История посещений");
 }
 
-void MainWindow::createStatisticsTab()
-{
-    m_statisticsWidget = new StatisticsWidget(this);
-    m_tabWidget->addTab(m_statisticsWidget, "Статистика");
-}
-
+// ============================================================================
+// Подключение к базе данных
+// ============================================================================
 void MainWindow::connectToDatabase()
 {
     QDialog dialog(this);
@@ -258,7 +279,7 @@ void MainWindow::connectToDatabase()
     connect(cancelButton, &QPushButton::clicked, &dialog, &QDialog::reject);
     
     if (dialog.exec() == QDialog::Accepted) {
-        bool connected = m_dbManager->connectToDatabase(
+        bool connected = DatabaseConnection::getInstance().connect(
             hostEdit->text(),
             databaseEdit->text(),
             userEdit->text(),
@@ -273,96 +294,96 @@ void MainWindow::connectToDatabase()
             refreshDoctors();
             refreshAppointments();
             refreshVisitHistory();
-            if (m_statisticsWidget) {
-                m_statisticsWidget->refreshStatistics();
-            }
         } else {
             QMessageBox::critical(this, "Ошибка", "Не удалось подключиться к базе данных!");
         }
     }
 }
 
+// ============================================================================
+// Загрузка данных из базы данных
+// ============================================================================
 void MainWindow::loadPatients()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
     
-    QSqlQuery query = m_dbManager->getPatients();
+    QList<Patient> patients = m_patientRepository->findAll();
     m_patientsTable->setRowCount(0);
     
     int row = 0;
-    while (query.next()) {
+    for (const Patient& patient : patients) {
         m_patientsTable->insertRow(row);
-        m_patientsTable->setItem(row, 0, new QTableWidgetItem(query.value("id").toString()));
-        m_patientsTable->setItem(row, 1, new QTableWidgetItem(query.value("name").toString()));
-        m_patientsTable->setItem(row, 2, new QTableWidgetItem(query.value("birth_date").toString()));
-        m_patientsTable->setItem(row, 3, new QTableWidgetItem(query.value("phone").toString()));
-        m_patientsTable->setItem(row, 4, new QTableWidgetItem(query.value("address").toString()));
+        m_patientsTable->setItem(row, 0, new QTableWidgetItem(QString::number(patient.getId())));
+        m_patientsTable->setItem(row, 1, new QTableWidgetItem(patient.getName()));
+        m_patientsTable->setItem(row, 2, new QTableWidgetItem(patient.getBirthDate().toString("yyyy-MM-dd")));
+        m_patientsTable->setItem(row, 3, new QTableWidgetItem(patient.getPhone()));
+        m_patientsTable->setItem(row, 4, new QTableWidgetItem(patient.getAddress()));
         row++;
     }
 }
 
 void MainWindow::loadDoctors()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         return;
     }
     
-    QSqlQuery query = m_dbManager->getDoctors();
+    QList<Doctor> doctors = m_doctorRepository->findAll();
     m_doctorsTable->setRowCount(0);
     
     int row = 0;
-    while (query.next()) {
+    for (const Doctor& doctor : doctors) {
         m_doctorsTable->insertRow(row);
-        m_doctorsTable->setItem(row, 0, new QTableWidgetItem(query.value("id").toString()));
-        m_doctorsTable->setItem(row, 1, new QTableWidgetItem(query.value("name").toString()));
-        m_doctorsTable->setItem(row, 2, new QTableWidgetItem(query.value("specialization").toString()));
+        m_doctorsTable->setItem(row, 0, new QTableWidgetItem(QString::number(doctor.getId())));
+        m_doctorsTable->setItem(row, 1, new QTableWidgetItem(doctor.getName()));
+        m_doctorsTable->setItem(row, 2, new QTableWidgetItem(doctor.getSpecialization()));
         row++;
     }
 }
 
 void MainWindow::loadAppointments()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         return;
     }
     
-    QSqlQuery query = m_dbManager->getAppointments();
+    QList<AppointmentDto> appointments = m_appointmentRepository->findAllWithNames();
     m_appointmentsTable->setRowCount(0);
     
     int row = 0;
-    while (query.next()) {
+    for (const AppointmentDto& dto : appointments) {
         m_appointmentsTable->insertRow(row);
-        m_appointmentsTable->setItem(row, 0, new QTableWidgetItem(query.value("id").toString()));
-        m_appointmentsTable->setItem(row, 1, new QTableWidgetItem(query.value("patient_name").toString()));
-        m_appointmentsTable->setItem(row, 2, new QTableWidgetItem(query.value("doctor_name").toString()));
-        m_appointmentsTable->setItem(row, 3, new QTableWidgetItem(query.value("appointment_date").toDateTime().toString("yyyy-MM-dd hh:mm")));
-        m_appointmentsTable->setItem(row, 4, new QTableWidgetItem(query.value("reason").toString()));
-        m_appointmentsTable->setItem(row, 5, new QTableWidgetItem(query.value("specialization").toString()));
+        m_appointmentsTable->setItem(row, 0, new QTableWidgetItem(QString::number(dto.id)));
+        m_appointmentsTable->setItem(row, 1, new QTableWidgetItem(dto.patientName));
+        m_appointmentsTable->setItem(row, 2, new QTableWidgetItem(dto.doctorName));
+        m_appointmentsTable->setItem(row, 3, new QTableWidgetItem(dto.dateTime.toString("yyyy-MM-dd hh:mm")));
+        m_appointmentsTable->setItem(row, 4, new QTableWidgetItem(dto.reason));
+        m_appointmentsTable->setItem(row, 5, new QTableWidgetItem(dto.specialization));
         row++;
     }
 }
 
 void MainWindow::loadVisitHistory()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         return;
     }
     
-    QSqlQuery query = m_dbManager->getAllVisitHistory();
+    QList<VisitHistoryDto> history = m_visitHistoryRepository->findAllWithNames();
     m_visitHistoryTable->setRowCount(0);
     
     int row = 0;
-    while (query.next()) {
+    for (const VisitHistoryDto& dto : history) {
         m_visitHistoryTable->insertRow(row);
-        m_visitHistoryTable->setItem(row, 0, new QTableWidgetItem(query.value("id").toString()));
-        m_visitHistoryTable->setItem(row, 1, new QTableWidgetItem(query.value("patient_name").toString()));
-        m_visitHistoryTable->setItem(row, 2, new QTableWidgetItem(query.value("doctor_name").toString()));
-        m_visitHistoryTable->setItem(row, 3, new QTableWidgetItem(query.value("visit_date").toDateTime().toString("yyyy-MM-dd hh:mm")));
-        m_visitHistoryTable->setItem(row, 4, new QTableWidgetItem(query.value("diagnosis").toString()));
-        m_visitHistoryTable->setItem(row, 5, new QTableWidgetItem(query.value("treatment").toString()));
+        m_visitHistoryTable->setItem(row, 0, new QTableWidgetItem(QString::number(dto.id)));
+        m_visitHistoryTable->setItem(row, 1, new QTableWidgetItem(dto.patientName));
+        m_visitHistoryTable->setItem(row, 2, new QTableWidgetItem(dto.doctorName));
+        m_visitHistoryTable->setItem(row, 3, new QTableWidgetItem(dto.visitDate.toString("yyyy-MM-dd hh:mm")));
+        m_visitHistoryTable->setItem(row, 4, new QTableWidgetItem(dto.diagnosis));
+        m_visitHistoryTable->setItem(row, 5, new QTableWidgetItem(dto.treatment));
         row++;
     }
 }
@@ -387,6 +408,9 @@ void MainWindow::refreshVisitHistory()
     loadVisitHistory();
 }
 
+// ============================================================================
+// Вспомогательные функции для получения выбранных элементов
+// ============================================================================
 int MainWindow::getSelectedPatientId()
 {
     int row = m_patientsTable->currentRow();
@@ -414,21 +438,21 @@ int MainWindow::getSelectedAppointmentId()
     return -1;
 }
 
+// ============================================================================
+// Операции с пациентами
+// ============================================================================
 void MainWindow::addPatient()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
     
     PatientDialog dialog(this);
     if (dialog.exec() == QDialog::Accepted) {
-        bool success = m_dbManager->addPatient(
-            dialog.getName(),
-            dialog.getBirthDate().toString("yyyy-MM-dd"),
-            dialog.getPhone(),
-            dialog.getAddress()
-        );
+        Patient patient(0, dialog.getName(), dialog.getBirthDate(),
+                       dialog.getPhone(), dialog.getAddress());
+        bool success = m_patientRepository->create(patient);
         
         if (success) {
             QMessageBox::information(this, "Успех", "Пациент добавлен!");
@@ -441,7 +465,7 @@ void MainWindow::addPatient()
 
 void MainWindow::editPatient()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -452,29 +476,28 @@ void MainWindow::editPatient()
         return;
     }
     
-    QSqlQuery query = m_dbManager->getPatientById(id);
-    if (!query.next()) {
+    Patient patient = m_patientRepository->findById(id);
+    if (patient.getId() == 0) {
         QMessageBox::critical(this, "Ошибка", "Пациент не найден!");
         return;
     }
     
     PatientDialog dialog(
-        id,
-        query.value("name").toString(),
-        query.value("birth_date").toDate(),
-        query.value("phone").toString(),
-        query.value("address").toString(),
+        patient.getId(),
+        patient.getName(),
+        patient.getBirthDate(),
+        patient.getPhone(),
+        patient.getAddress(),
         this
     );
     
     if (dialog.exec() == QDialog::Accepted) {
-        bool success = m_dbManager->updatePatient(
-            id,
-            dialog.getName(),
-            dialog.getBirthDate().toString("yyyy-MM-dd"),
-            dialog.getPhone(),
-            dialog.getAddress()
-        );
+        patient.setName(dialog.getName());
+        patient.setBirthDate(dialog.getBirthDate());
+        patient.setPhone(dialog.getPhone());
+        patient.setAddress(dialog.getAddress());
+        
+        bool success = m_patientRepository->update(patient);
         
         if (success) {
             QMessageBox::information(this, "Успех", "Пациент обновлён!");
@@ -487,7 +510,7 @@ void MainWindow::editPatient()
 
 void MainWindow::deletePatient()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -503,7 +526,7 @@ void MainWindow::deletePatient()
                                    QMessageBox::Yes | QMessageBox::No);
     
     if (ret == QMessageBox::Yes) {
-        bool success = m_dbManager->deletePatient(id);
+        bool success = m_patientRepository->remove(id);
         if (success) {
             QMessageBox::information(this, "Успех", "Пациент удалён!");
             loadPatients();
@@ -513,9 +536,12 @@ void MainWindow::deletePatient()
     }
 }
 
+// ============================================================================
+// Операции с врачами
+// ============================================================================
 void MainWindow::addDoctor()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -552,7 +578,8 @@ void MainWindow::addDoctor()
             return;
         }
         
-        bool success = m_dbManager->addDoctor(nameEdit->text(), specializationEdit->text());
+        Doctor doctor(0, nameEdit->text(), specializationEdit->text());
+        bool success = m_doctorRepository->create(doctor);
         if (success) {
             QMessageBox::information(this, "Успех", "Врач добавлен!");
             loadDoctors();
@@ -564,7 +591,7 @@ void MainWindow::addDoctor()
 
 void MainWindow::editDoctor()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -575,8 +602,8 @@ void MainWindow::editDoctor()
         return;
     }
     
-    QSqlQuery query = m_dbManager->getDoctorById(id);
-    if (!query.next()) {
+    Doctor doctor = m_doctorRepository->findById(id);
+    if (doctor.getId() == 0) {
         QMessageBox::critical(this, "Ошибка", "Врач не найден!");
         return;
     }
@@ -588,8 +615,8 @@ void MainWindow::editDoctor()
     QVBoxLayout *layout = new QVBoxLayout(&dialog);
     QFormLayout *formLayout = new QFormLayout();
     
-    QLineEdit *nameEdit = new QLineEdit(query.value("name").toString(), &dialog);
-    QLineEdit *specializationEdit = new QLineEdit(query.value("specialization").toString(), &dialog);
+    QLineEdit *nameEdit = new QLineEdit(doctor.getName(), &dialog);
+    QLineEdit *specializationEdit = new QLineEdit(doctor.getSpecialization(), &dialog);
     
     formLayout->addRow("Имя:", nameEdit);
     formLayout->addRow("Специализация:", specializationEdit);
@@ -613,7 +640,9 @@ void MainWindow::editDoctor()
             return;
         }
         
-        bool success = m_dbManager->updateDoctor(id, nameEdit->text(), specializationEdit->text());
+        doctor.setName(nameEdit->text());
+        doctor.setSpecialization(specializationEdit->text());
+        bool success = m_doctorRepository->update(doctor);
         if (success) {
             QMessageBox::information(this, "Успех", "Врач обновлён!");
             loadDoctors();
@@ -625,7 +654,7 @@ void MainWindow::editDoctor()
 
 void MainWindow::deleteDoctor()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -641,7 +670,7 @@ void MainWindow::deleteDoctor()
                                    QMessageBox::Yes | QMessageBox::No);
     
     if (ret == QMessageBox::Yes) {
-        bool success = m_dbManager->deleteDoctor(id);
+        bool success = m_doctorRepository->remove(id);
         if (success) {
             QMessageBox::information(this, "Успех", "Врач удалён!");
             loadDoctors();
@@ -651,21 +680,21 @@ void MainWindow::deleteDoctor()
     }
 }
 
+// ============================================================================
+// Операции с записями на приём
+// ============================================================================
 void MainWindow::addAppointment()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
     
     AppointmentDialog dialog(this);
     if (dialog.exec() == QDialog::Accepted) {
-        bool success = m_dbManager->addAppointment(
-            dialog.getPatientId(),
-            dialog.getDoctorId(),
-            dialog.getDateTime().toString("yyyy-MM-dd hh:mm:ss"),
-            dialog.getReason()
-        );
+        Appointment appointment(0, dialog.getPatientId(), dialog.getDoctorId(),
+                               dialog.getDateTime(), dialog.getReason());
+        bool success = m_appointmentRepository->create(appointment);
         
         if (success) {
             QMessageBox::information(this, "Успех", "Запись добавлена!");
@@ -678,7 +707,7 @@ void MainWindow::addAppointment()
 
 void MainWindow::editAppointment()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -689,35 +718,22 @@ void MainWindow::editAppointment()
         return;
     }
     
-    QSqlQuery query = m_dbManager->getAppointments();
-    int patientId = -1, doctorId = -1;
-    QDateTime dateTime;
-    QString reason;
-    
-    while (query.next()) {
-        if (query.value("id").toInt() == id) {
-            patientId = query.value("patient_id").toInt();
-            doctorId = query.value("doctor_id").toInt();
-            dateTime = query.value("appointment_date").toDateTime();
-            reason = query.value("reason").toString();
-            break;
-        }
-    }
-    
-    if (patientId < 0) {
+    Appointment appointment = m_appointmentRepository->findById(id);
+    if (appointment.getId() == 0) {
         QMessageBox::critical(this, "Ошибка", "Запись не найдена!");
         return;
     }
     
-    AppointmentDialog dialog(id, patientId, doctorId, dateTime, reason, this);
+    AppointmentDialog dialog(appointment.getId(), appointment.getPatientId(),
+                            appointment.getDoctorId(), appointment.getDateTime(),
+                            appointment.getReason(), this);
     if (dialog.exec() == QDialog::Accepted) {
-        bool success = m_dbManager->updateAppointment(
-            id,
-            dialog.getPatientId(),
-            dialog.getDoctorId(),
-            dialog.getDateTime().toString("yyyy-MM-dd hh:mm:ss"),
-            dialog.getReason()
-        );
+        appointment.setPatientId(dialog.getPatientId());
+        appointment.setDoctorId(dialog.getDoctorId());
+        appointment.setDateTime(dialog.getDateTime());
+        appointment.setReason(dialog.getReason());
+        
+        bool success = m_appointmentRepository->update(appointment);
         
         if (success) {
             QMessageBox::information(this, "Успех", "Запись обновлена!");
@@ -730,7 +746,7 @@ void MainWindow::editAppointment()
 
 void MainWindow::deleteAppointment()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -746,7 +762,7 @@ void MainWindow::deleteAppointment()
                                    QMessageBox::Yes | QMessageBox::No);
     
     if (ret == QMessageBox::Yes) {
-        bool success = m_dbManager->deleteAppointment(id);
+        bool success = m_appointmentRepository->remove(id);
         if (success) {
             QMessageBox::information(this, "Успех", "Запись удалена!");
             loadAppointments();
@@ -756,30 +772,48 @@ void MainWindow::deleteAppointment()
     }
 }
 
+// ============================================================================
+// Операции с историей посещений
+// ============================================================================
 void MainWindow::addVisitHistory()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
-        return;
-    }
-    
-    int appointmentId = getSelectedAppointmentId();
-    if (appointmentId < 0) {
-        QMessageBox::warning(this, "Предупреждение", "Выберите запись для добавления истории!");
         return;
     }
     
     QDialog dialog(this);
     dialog.setWindowTitle("Добавить историю посещения");
     dialog.setModal(true);
-    dialog.resize(500, 400);
+    dialog.resize(500, 500);
     
     QVBoxLayout *layout = new QVBoxLayout(&dialog);
     QFormLayout *formLayout = new QFormLayout();
     
+    // Выбор пациента
+    QComboBox *patientCombo = new QComboBox(&dialog);
+    QList<Patient> patients = m_patientRepository->findAll();
+    for (const Patient& patient : patients) {
+        patientCombo->addItem(patient.getName(), patient.getId());
+    }
+    formLayout->addRow("Пациент:", patientCombo);
+    
+    // Выбор врача
+    QComboBox *doctorCombo = new QComboBox(&dialog);
+    QList<Doctor> doctors = m_doctorRepository->findAll();
+    for (const Doctor& doctor : doctors) {
+        doctorCombo->addItem(QString("%1 (%2)").arg(doctor.getName(), doctor.getSpecialization()),
+                            doctor.getId());
+    }
+    formLayout->addRow("Врач:", doctorCombo);
+    
+    // Диагноз, лечение, примечания
     QTextEdit *diagnosisEdit = new QTextEdit(&dialog);
+    diagnosisEdit->setMaximumHeight(80);
     QTextEdit *treatmentEdit = new QTextEdit(&dialog);
+    treatmentEdit->setMaximumHeight(80);
     QTextEdit *notesEdit = new QTextEdit(&dialog);
+    notesEdit->setMaximumHeight(80);
     
     formLayout->addRow("Диагноз:", diagnosisEdit);
     formLayout->addRow("Лечение:", treatmentEdit);
@@ -799,8 +833,17 @@ void MainWindow::addVisitHistory()
     connect(cancelButton, &QPushButton::clicked, &dialog, &QDialog::reject);
     
     if (dialog.exec() == QDialog::Accepted) {
-        bool success = m_dbManager->addVisitHistory(
-            appointmentId,
+        int patientId = patientCombo->currentData().toInt();
+        int doctorId = doctorCombo->currentData().toInt();
+        
+        if (patientId <= 0 || doctorId <= 0) {
+            QMessageBox::warning(this, "Ошибка", "Выберите пациента и врача!");
+            return;
+        }
+        
+        bool success = m_visitHistoryRepository->create(
+            patientId,
+            doctorId,
             diagnosisEdit->toPlainText(),
             treatmentEdit->toPlainText(),
             notesEdit->toPlainText()
@@ -817,7 +860,7 @@ void MainWindow::addVisitHistory()
 
 void MainWindow::viewPatientHistory()
 {
-    if (!m_dbManager->isConnected()) {
+    if (!DatabaseConnection::getInstance().isConnected()) {
         QMessageBox::warning(this, "Предупреждение", "Не подключено к базе данных!");
         return;
     }
@@ -828,7 +871,7 @@ void MainWindow::viewPatientHistory()
         return;
     }
     
-    QSqlQuery query = m_dbManager->getVisitHistory(patientId);
+    QList<VisitHistoryDto> history = m_visitHistoryRepository->findByPatientIdWithNames(patientId);
     
     QDialog dialog(this);
     dialog.setWindowTitle("История посещений пациента");
@@ -843,13 +886,13 @@ void MainWindow::viewPatientHistory()
     table->horizontalHeader()->setStretchLastSection(true);
     
     int row = 0;
-    while (query.next()) {
+    for (const VisitHistoryDto& dto : history) {
         table->insertRow(row);
-        table->setItem(row, 0, new QTableWidgetItem(query.value("visit_date").toDateTime().toString("yyyy-MM-dd hh:mm")));
-        table->setItem(row, 1, new QTableWidgetItem(query.value("doctor_name").toString()));
-        table->setItem(row, 2, new QTableWidgetItem(query.value("diagnosis").toString()));
-        table->setItem(row, 3, new QTableWidgetItem(query.value("treatment").toString()));
-        table->setItem(row, 4, new QTableWidgetItem(query.value("notes").toString()));
+        table->setItem(row, 0, new QTableWidgetItem(dto.visitDate.toString("yyyy-MM-dd hh:mm")));
+        table->setItem(row, 1, new QTableWidgetItem(dto.doctorName));
+        table->setItem(row, 2, new QTableWidgetItem(dto.diagnosis));
+        table->setItem(row, 3, new QTableWidgetItem(dto.treatment));
+        table->setItem(row, 4, new QTableWidgetItem(dto.notes));
         row++;
     }
     
@@ -866,11 +909,4 @@ void MainWindow::viewPatientHistory()
     dialog.exec();
 }
 
-void MainWindow::showStatistics()
-{
-    if (m_statisticsWidget) {
-        m_statisticsWidget->refreshStatistics();
-        m_tabWidget->setCurrentIndex(4);
-    }
-}
 

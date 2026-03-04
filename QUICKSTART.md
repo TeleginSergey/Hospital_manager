@@ -1,44 +1,25 @@
-# Быстрый старт
+# Быстрый старт для Windows
 
-## 🚀 Самый быстрый способ (рекомендуется)
+## 🚀 Самый быстрый способ
 
-### Вариант 1: Автоматический запуск (скрипт)
+### 1. Установка зависимостей
 
-```bash
-cd /home/serezha/Desktop/hospital
-./run.sh
+См. подробную инструкцию в [WINDOWS_SETUP.md](WINDOWS_SETUP.md)
+
+**Кратко:**
+- CMake: https://cmake.org/download/
+- Qt6: https://www.qt.io/download-qt-installer
+- PostgreSQL: https://www.postgresql.org/download/windows/
+- Visual Studio 2022 или MinGW-w64
+
+### 2. Настройка базы данных
+
+```cmd
+psql -U postgres
 ```
 
-Скрипт автоматически:
-- Проверит зависимости
-- Соберёт проект (если нужно)
-- Настроит базу данных (если нужно)
-- Запустит приложение
-
----
-
-## 📋 Ручная установка
-
-### 1. Установка зависимостей (Ubuntu/Debian)
-
-```bash
-sudo apt update
-sudo apt install -y qt6-base-dev qt6-charts-dev qt6-tools-dev \
-    libqt6sql6-psql \
-    postgresql postgresql-contrib libpq-dev cmake build-essential
-```
-
-**Важно:** Пакет `libqt6sql6-psql` необходим для работы с PostgreSQL через Qt!
-
-### 2. Автоматическая настройка базы данных
-
-```bash
-./setup-db.sh
-```
-
-Или вручную:
-```bash
-sudo -u postgres psql
+В psql выполните:
+```sql
 CREATE DATABASE hospital_db;
 CREATE USER hospital_user WITH PASSWORD 'hospital123';
 GRANT ALL PRIVILEGES ON DATABASE hospital_db TO hospital_user;
@@ -47,25 +28,27 @@ GRANT ALL PRIVILEGES ON DATABASE hospital_db TO hospital_user;
 
 ### 3. Сборка проекта
 
-```bash
-./build.sh
+```cmd
+build.bat
 ```
 
 Или вручную:
-```bash
-mkdir -p build && cd build
-cmake .. && make
+```cmd
+mkdir build
+cd build
+cmake .. -G "Visual Studio 17 2022" -A x64
+cmake --build . --config Release
 ```
 
 ### 4. Запуск приложения
 
-```bash
-./run.sh
+```cmd
+build\Release\HospitalManagement.exe
 ```
 
-Или вручную:
-```bash
-cd build && ./HospitalManagement
+Или:
+```cmd
+build\HospitalManagement.exe
 ```
 
 ### 5. Первое подключение
@@ -84,18 +67,16 @@ cd build && ./HospitalManagement
 
 ## Тестовые данные
 
-После настройки БД автоматически загружаются тестовые данные:
+Для загрузки тестовых данных:
+```cmd
+psql -U hospital_user -d hospital_db -f database\sample_data.sql
+```
+
+Тестовые данные включают:
 - **5 врачей** (Терапевт, Хирург, Кардиолог, Невролог, Офтальмолог)
 - **8 пациентов** с полной информацией
 - **10 записей на приём** с различными датами
 - **6 записей в истории посещений** с диагнозами и лечением
-
-Для повторной загрузки тестовых данных:
-```bash
-./load-sample-data.sh
-```
-
-Или загрузите данные вручную через интерфейс приложения.
 
 ## Структура данных
 
@@ -104,3 +85,6 @@ cd build && ./HospitalManagement
 - **Записи**: пациент, врач, дата/время, причина
 - **История**: диагноз, лечение, примечания
 
+## Решение проблем
+
+Если что-то не работает, см. раздел "Решение проблем" в [README.md](README.md) или [WINDOWS_SETUP.md](WINDOWS_SETUP.md)

@@ -1,4 +1,4 @@
-#include "Patient.h"
+#include "domain/Patient.h"
 #include <QDate>
 
 Patient::Patient()

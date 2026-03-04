@@ -53,3 +53,4 @@ CREATE INDEX IF NOT EXISTS idx_visit_history_appointment ON visit_history(appoin
 -- ('Сидоров Петр Александрович', 'Кардиолог');
 
 
+

@@ -9,6 +9,10 @@
 #include <QVBoxLayout>
 #include <QFormLayout>
 
+// Forward declarations
+class IPatientRepository;
+class IDoctorRepository;
+
 class AppointmentDialog : public QDialog
 {
     Q_OBJECT
@@ -16,8 +20,9 @@ class AppointmentDialog : public QDialog
 public:
     explicit AppointmentDialog(QWidget *parent = nullptr);
     AppointmentDialog(int id, int patientId, int doctorId,
-                     const QDateTime& dateTime, const QString& reason,
-                     QWidget *parent = nullptr);
+                    const QDateTime& dateTime, const QString& reason,
+                    QWidget *parent = nullptr);
+    ~AppointmentDialog();
     
     int getPatientId() const;
     int getDoctorId() const;
@@ -42,8 +47,12 @@ private:
     
     bool m_editMode;
     int m_appointmentId;
+    
+    IPatientRepository *m_patientRepository;
+    IDoctorRepository *m_doctorRepository;
 };
 
 #endif // APPOINTMENTDIALOG_H
+
 
 
